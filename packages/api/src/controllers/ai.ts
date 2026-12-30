@@ -2,6 +2,7 @@ import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAI } from '@ai-sdk/openai';
 import {
   getMetadata,
+  type KeyValues,
   TableMetadata,
   tcFromSource,
 } from '@hyperdx/common-utils/dist/core/metadata';
@@ -27,6 +28,7 @@ import { ISource } from '@/models/source';
 import { parseJSON } from '@/utils/common';
 import { Api500Error } from '@/utils/errors';
 import logger from '@/utils/logger';
+import { redactSecrets } from '@/utils/redactSecrets';
 
 import { getConnectionById } from './connection';
 
@@ -76,6 +78,21 @@ export function getAIModel(): LanguageModel {
         `Unknown AI provider: ${provider}. Currently supported: anthropic, openai`,
       );
   }
+}
+
+// A bare value such as "hunter2" has no secret shape of its own, so fields are
+// also matched by name, using the redactor's own `key=value` rule.
+function isSecretName(name: string): boolean {
+  const probe = `${name}=x`;
+  return redactSecrets(probe) !== probe;
+}
+
+/** Serializes sample values for a prompt, including those nested in Maps. */
+export function stringifySampleValues(keyValues: KeyValues[]): string {
+  return JSON.stringify(keyValues, (name, value) => {
+    if (isSecretName(name)) return '[REDACTED]';
+    return typeof value === 'string' ? redactSecrets(value) : value;
+  });
 }
 
 export async function getAIMetadata(source: ISource) {
@@ -139,7 +156,9 @@ export async function getAIMetadata(source: ISource) {
       key: mergePath(f.path),
     };
   });
-  const keysToFetch = allFieldsWithKeys.slice(0, 30);
+  const keysToFetch = allFieldsWithKeys
+    .filter(f => !isSecretName(f.path[f.path.length - 1]))
+    .slice(0, 30);
   const cc: ChartConfigWithDateRange = {
     select: '',
     from: {
@@ -152,11 +171,13 @@ export async function getAIMetadata(source: ISource) {
     timestampValueExpression: source.timestampValueExpression,
     dateRange: [new Date(Date.now() - ms('60m')), new Date()],
   };
-  const keyValues = await metadata.getKeyValues({
-    chartConfig: cc,
-    keys: keysToFetch.map(f => f.key),
-    source,
-  });
+  const keyValues = config.AI_INCLUDE_SAMPLE_VALUES
+    ? await metadata.getKeyValues({
+        chartConfig: cc,
+        keys: keysToFetch.map(f => f.key),
+        source,
+      })
+    : [];
 
   return {
     allFields,

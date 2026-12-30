@@ -119,6 +119,11 @@ export const AI_API_KEY = env.AI_API_KEY as string;
 export const AI_BASE_URL = env.AI_BASE_URL as string;
 export const AI_MODEL_NAME = env.AI_MODEL_NAME as string;
 export const AI_REQUEST_HEADERS = env.AI_REQUEST_HEADERS as string;
+// The assistant sends field names, types, and recent sample values (with
+// known secret shapes redacted) to the AI provider. Set to 'false' to send no
+// sample values.
+export const AI_INCLUDE_SAMPLE_VALUES =
+  env.AI_INCLUDE_SAMPLE_VALUES !== 'false';
 
 // Legacy Anthropic-specific configuration (backward compatibility)
 export const ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY as string;

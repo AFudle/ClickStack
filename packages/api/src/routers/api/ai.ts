@@ -11,6 +11,7 @@ import {
   getAIMetadata,
   getAIModel,
   getChartConfigFromResolvedConfig,
+  stringifySampleValues,
 } from '@/controllers/ai';
 import { getSource } from '@/controllers/sources';
 import { getNonNullUserWithTeam } from '@/middleware/auth';
@@ -85,14 +86,16 @@ You must use the full field name ex. "column['key']" or "column.key" as it appea
     : ''
 }
 
-The following is a list of properties and example values that exist in the source:
-${JSON.stringify(keyValues)}
+${
+  keyValues.length > 0
+    ? `The following is a list of properties and example values that exist in the source:
+${stringifySampleValues(keyValues)}
 
-There may be additional properties that you can use as well:
+There may be additional properties that you can use as well:`
+    : 'The following is a list of properties that exist in the source:'
+}
 ${JSON.stringify(allFieldsWithKeys.slice(0, 200).map(f => ({ field: f.key, type: f.type })))}
 `;
-
-      logger.info(prompt);
 
       // The AI generation call is the externally-dependent, latency-defining
       // part of the assistant, so it carries the SLO signal. Source lookup /
